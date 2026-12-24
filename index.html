@@ -1,0 +1,1295 @@
+<!DOCTYPE html>
+<html lang="id" class="scroll-smooth">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Daftar Klien Rumah Singgah - Dashboard & Manajemen</title>
+    
+    <!-- Google Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif']
+                    }
+                }
+            }
+        };
+    </script>
+
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    
+    <!-- SheetJS (Export Excel .xlsx) -->
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    
+    <!-- jsPDF & AutoTable (Export PDF langsung) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.31/jspdf.plugin.autotable.min.js"></script>
+
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f8fafc;
+        }
+        /* Custom scrollbar */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f5f9;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+        /* Animasi halus untuk modal & toast */
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(8px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .animate-fade-in {
+            animation: fadeIn 0.25s ease-out forwards;
+        }
+        /* Styling cetak (PDF / Print) */
+        @media print {
+            aside, header, .no-print, #toastContainer {
+                display: none !important;
+            }
+            main {
+                margin-left: 0 !important;
+                padding: 0 !important;
+            }
+            .print-only {
+                display: block !important;
+            }
+            .shadow-sm, .shadow-md, .shadow-lg {
+                box-shadow: none !important;
+                border: 1px solid #e2e8f0 !important;
+            }
+            body {
+                background-color: #ffffff !important;
+            }
+        }
+        .print-only {
+            display: none;
+        }
+    </style>
+</head>
+<body class="text-slate-800 antialiased flex min-h-screen">
+
+    <!-- Overlay Mobile Sidebar -->
+    <div id="sidebarOverlay" onclick="toggleSidebar()" class="fixed inset-0 bg-slate-900/50 z-40 hidden lg:hidden backdrop-blur-sm transition-opacity"></div>
+
+    <!-- Sidebar Navigasi -->
+    <aside id="sidebar" class="fixed inset-y-0 left-0 z-50 w-72 bg-slate-900 text-slate-300 transform -translate-x-full lg:translate-x-0 transition-transform duration-300 ease-in-out flex flex-col justify-between shadow-xl">
+        <div>
+            <!-- Logo / Brand -->
+            <div class="h-20 flex items-center gap-3 px-6 border-b border-slate-800/80">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-500 to-violet-600 flex items-center justify-center text-white shadow-lg shadow-indigo-500/30">
+                    <i data-lucide="home" class="w-5 h-5"></i>
+                </div>
+                <div>
+                    <h1 class="text-white font-bold text-base leading-tight tracking-tight">Rumah Singgah</h1>
+                    <p class="text-xs text-slate-400 font-medium">Sistem Daftar Klien</p>
+                </div>
+                <button onclick="toggleSidebar()" class="ml-auto lg:hidden text-slate-400 hover:text-white p-1">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <!-- Menu Navigasi -->
+            <nav class="p-4 space-y-1.5">
+                <p class="px-3 text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-2 mt-2">Menu Utama</p>
+                
+                <button onclick="switchTab('dashboard')" id="nav-dashboard" class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all bg-indigo-600 text-white shadow-md shadow-indigo-600/20">
+                    <i data-lucide="layout-dashboard" class="w-4 h-4"></i>
+                    <span>Dashboard & Laporan</span>
+                </button>
+
+                <button onclick="switchTab('klien')" id="nav-klien" class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all hover:bg-slate-800 hover:text-white">
+                    <i data-lucide="users" class="w-4 h-4"></i>
+                    <span>Kelola Data Klien</span>
+                    <span id="sidebarTotalBadge" class="ml-auto text-xs bg-slate-800 text-slate-300 px-2 py-0.5 rounded-full font-semibold">0</span>
+                </button>
+
+                <p class="px-3 text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-2 mt-6">Sinkronisasi & Ekspor</p>
+
+                <button onclick="switchTab('integrasi')" id="nav-integrasi" class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all hover:bg-slate-800 hover:text-white">
+                    <i data-lucide="sheet" class="w-4 h-4"></i>
+                    <span>Integrasi Google Sheets</span>
+                    <span id="sidebarSyncDot" class="ml-auto w-2.5 h-2.5 rounded-full bg-amber-400" title="Mode Lokal"></span>
+                </button>
+
+                <button onclick="exportExcel()" class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all hover:bg-slate-800 hover:text-emerald-400">
+                    <i data-lucide="file-spreadsheet" class="w-4 h-4"></i>
+                    <span>Export Excel (.xlsx)</span>
+                </button>
+
+                <button onclick="exportPDF()" class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all hover:bg-slate-800 hover:text-rose-400">
+                    <i data-lucide="file-text" class="w-4 h-4"></i>
+                    <span>Export PDF Laporan</span>
+                </button>
+            </nav>
+        </div>
+
+        <!-- Status Koneksi Footer Sidebar -->
+        <div class="p-4 border-t border-slate-800/80">
+            <div class="bg-slate-800/70 rounded-xl p-3.5 border border-slate-700/50">
+                <div class="flex items-center justify-between mb-1.5">
+                    <span class="text-xs font-medium text-slate-400">Status Database</span>
+                    <span id="statusBadgeText" class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30">Mode Lokal</span>
+                </div>
+                <p id="statusDescText" class="text-[11px] text-slate-400 leading-relaxed">Data disimpan di browser. Hubungkan Google Sheets untuk sinkronisasi online.</p>
+            </div>
+        </div>
+    </aside>
+
+    <!-- Konten Utama -->
+    <main class="flex-1 lg:ml-72 flex flex-col min-w-0">
+        
+        <!-- Header Atas -->
+        <header class="h-20 bg-white/80 backdrop-blur-md border-b border-slate-200/80 sticky top-0 z-30 px-4 sm:px-8 flex items-center justify-between gap-4">
+            <div class="flex items-center gap-3">
+                <button onclick="toggleSidebar()" class="lg:hidden p-2 rounded-lg text-slate-600 hover:bg-slate-100">
+                    <i data-lucide="menu" class="w-5 h-5"></i>
+                </button>
+                <div>
+                    <h2 id="pageTitle" class="text-lg sm:text-xl font-bold text-slate-900 tracking-tight">Dashboard & Laporan</h2>
+                    <p id="pageSubtitle" class="text-xs text-slate-500 hidden sm:block">Ringkasan data real-time klien Rumah Singgah</p>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-2 sm:gap-3">
+                <button onclick="openClientModal()" class="inline-flex items-center gap-2 bg-indigo-600 hover:bg-indigo-700 active:scale-[0.98] text-white text-xs sm:text-sm font-semibold px-3.5 sm:px-4 py-2.5 rounded-xl shadow-sm shadow-indigo-600/20 transition-all">
+                    <i data-lucide="user-plus" class="w-4 h-4"></i>
+                    <span class="hidden sm:inline">Tambah Klien</span>
+                    <span class="sm:hidden">Tambah</span>
+                </button>
+                <button onclick="window.print()" title="Cetak Halaman" class="p-2.5 rounded-xl border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 hover:text-slate-900 transition-colors hidden sm:inline-flex">
+                    <i data-lucide="printer" class="w-4 h-4"></i>
+                </button>
+            </div>
+        </header>
+
+        <!-- Kop Laporan (Hanya Tampil Saat Cetak / Print) -->
+        <div class="print-only p-6 border-b-2 border-slate-800 mb-4">
+            <h1 class="text-2xl font-bold text-slate-900">LAPORAN DAFTAR KLIEN RUMAH SINGGAH</h1>
+            <p class="text-sm text-slate-600 mt-1">Dicetak pada: <span id="printDate"></span></p>
+        </div>
+
+        <!-- Area Isi Halaman -->
+        <div class="p-4 sm:p-8 flex-1 space-y-6 max-w-7xl w-full mx-auto">
+
+            <!-- ========================================== -->
+            <!-- TAB 1: DASHBOARD & LAPORAN                 -->
+            <!-- ========================================== -->
+            <section id="tab-dashboard" class="space-y-6 animate-fade-in">
+                
+                <!-- Grid Kartu KPI Utama -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-4">
+                    
+                    <!-- KPI 1: Jumlah Eksisting Klien (Menonjol) -->
+                    <div class="sm:col-span-2 xl:col-span-1 bg-gradient-to-br from-indigo-600 to-violet-700 rounded-2xl p-5 text-white shadow-lg shadow-indigo-600/20 relative overflow-hidden">
+                        <div class="absolute -right-4 -top-4 w-24 h-24 rounded-full bg-white/10 blur-xl"></div>
+                        <div class="flex items-center justify-between mb-3">
+                            <span class="text-xs font-semibold uppercase tracking-wider text-indigo-100">Eksisting Klien</span>
+                            <div class="w-9 h-9 rounded-xl bg-white/15 flex items-center justify-center backdrop-blur-sm">
+                                <i data-lucide="user-check" class="w-4 h-4 text-white"></i>
+                            </div>
+                        </div>
+                        <div class="text-3xl sm:text-4xl font-extrabold tracking-tight" id="kpiEksisting">0</div>
+                        <div class="mt-3 pt-2.5 border-t border-white/15">
+                            <span class="inline-flex items-center gap-1 text-[10px] font-medium bg-white/15 px-2 py-0.5 rounded-md text-indigo-50">
+                                <i data-lucide="calculator" class="w-3 h-3"></i>
+                                (Baru + Lama) - Dirujuk
+                            </span>
+                        </div>
+                    </div>
+
+                    <!-- KPI 2: Total Klien -->
+                    <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm hover:shadow-md transition-shadow">
+                        <div class="flex items-center justify-between mb-3">
+                            <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Total Klien</span>
+                            <div class="w-9 h-9 rounded-xl bg-slate-100 flex items-center justify-center text-slate-600">
+                                <i data-lucide="users" class="w-4 h-4"></i>
+                            </div>
+                        </div>
+                        <div class="text-3xl font-bold text-slate-900" id="kpiTotal">0</div>
+                        <p class="text-xs text-slate-500 mt-3">Seluruh data tercatat</p>
+                    </div>
+
+                    <!-- KPI 3: Klien Baru -->
+                    <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm hover:shadow-md transition-shadow">
+                        <div class="flex items-center justify-between mb-3">
+                            <span class="text-xs font-semibold uppercase tracking-wider text-emerald-600">Klien Baru</span>
+                            <div class="w-9 h-9 rounded-xl bg-emerald-50 flex items-center justify-center text-emerald-600">
+                                <i data-lucide="user-plus" class="w-4 h-4"></i>
+                            </div>
+                        </div>
+                        <div class="text-3xl font-bold text-slate-900" id="kpiBaru">0</div>
+                        <p class="text-xs text-slate-500 mt-3">Status: Baru masuk</p>
+                    </div>
+
+                    <!-- KPI 4: Klien Lama -->
+                    <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm hover:shadow-md transition-shadow">
+                        <div class="flex items-center justify-between mb-3">
+                            <span class="text-xs font-semibold uppercase tracking-wider text-sky-600">Klien Lama</span>
+                            <div class="w-9 h-9 rounded-xl bg-sky-50 flex items-center justify-center text-sky-600">
+                                <i data-lucide="history" class="w-4 h-4"></i>
+                            </div>
+                        </div>
+                        <div class="text-3xl font-bold text-slate-900" id="kpiLama">0</div>
+                        <p class="text-xs text-slate-500 mt-3">Status: Klien lama</p>
+                    </div>
+
+                    <!-- KPI 5: Klien Dirujuk -->
+                    <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm hover:shadow-md transition-shadow">
+                        <div class="flex items-center justify-between mb-3">
+                            <span class="text-xs font-semibold uppercase tracking-wider text-rose-600">Klien Dirujuk</span>
+                            <div class="w-9 h-9 rounded-xl bg-rose-50 flex items-center justify-center text-rose-600">
+                                <i data-lucide="arrow-up-right" class="w-4 h-4"></i>
+                            </div>
+                        </div>
+                        <div class="text-3xl font-bold text-slate-900" id="kpiDirujuk">0</div>
+                        <p class="text-xs text-slate-500 mt-3">Tindak lanjut: Rujuk</p>
+                    </div>
+
+                </div>
+
+                <!-- Baris Grafik Visualisasi -->
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                    <!-- Grafik Donat: Kondisi Klien -->
+                    <div class="bg-white rounded-2xl p-5 sm:p-6 border border-slate-200/80 shadow-sm">
+                        <div class="flex items-center justify-between mb-4">
+                            <div>
+                                <h3 class="text-base font-bold text-slate-900">Proporsi Kondisi Klien</h3>
+                                <p class="text-xs text-slate-500">Distribusi berdasarkan kategori kondisi</p>
+                            </div>
+                            <span class="p-2 rounded-lg bg-slate-50 text-slate-500">
+                                <i data-lucide="pie-chart" class="w-4 h-4"></i>
+                            </span>
+                        </div>
+                        <div class="relative h-64 w-full flex items-center justify-center">
+                            <canvas id="kondisiChart"></canvas>
+                        </div>
+                    </div>
+
+                    <!-- Grafik Batang: Tindak Lanjut Klien -->
+                    <div class="bg-white rounded-2xl p-5 sm:p-6 border border-slate-200/80 shadow-sm">
+                        <div class="flex items-center justify-between mb-4">
+                            <div>
+                                <h3 class="text-base font-bold text-slate-900">Status Tindak Lanjut</h3>
+                                <p class="text-xs text-slate-500">Perbandingan Rujuk, Belum Dirujuk, dan Menetap</p>
+                            </div>
+                            <span class="p-2 rounded-lg bg-slate-50 text-slate-500">
+                                <i data-lucide="bar-chart-3" class="w-4 h-4"></i>
+                            </span>
+                        </div>
+                        <div class="relative h-64 w-full">
+                            <canvas id="tindakLanjutChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Tabel Daftar Nama Klien di Dashboard -->
+                <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
+                    <div class="p-5 sm:p-6 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                        <div>
+                            <h3 class="text-base font-bold text-slate-900">Daftar Nama Klien (Data Inputan)</h3>
+                            <p class="text-xs text-slate-500">Tabel sinkron otomatis dengan seluruh inputan data klien</p>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-2 no-print">
+                            <button onclick="exportExcel()" class="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-2 rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200/70 transition-colors">
+                                <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5"></i>
+                                Excel
+                            </button>
+                            <button onclick="exportPDF()" class="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-2 rounded-lg bg-rose-50 text-rose-700 hover:bg-rose-100 border border-rose-200/70 transition-colors">
+                                <i data-lucide="file-text" class="w-3.5 h-3.5"></i>
+                                PDF
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Filter Bar Ringkas -->
+                    <div class="p-4 bg-slate-50/70 border-b border-slate-100 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 no-print">
+                        <div class="relative">
+                            <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+                            <input type="text" id="dashSearch" oninput="syncFiltersAndRender('dash')" placeholder="Cari Nama atau NIK..." class="w-full pl-9 pr-3 py-2 text-xs sm:text-sm bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500">
+                        </div>
+                        <select id="dashFilterKondisi" onchange="syncFiltersAndRender('dash')" class="px-3 py-2 text-xs sm:text-sm bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500">
+                            <option value="">Semua Kondisi</option>
+                            <option value="ODGJ">ODGJ</option>
+                            <option value="Lansia Non Mandiri">Lansia Non Mandiri</option>
+                            <option value="Lansia Mandiri">Lansia Mandiri</option>
+                            <option value="Mandiri">Mandiri</option>
+                        </select>
+                        <select id="dashFilterStatus" onchange="syncFiltersAndRender('dash')" class="px-3 py-2 text-xs sm:text-sm bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500">
+                            <option value="">Semua Status</option>
+                            <option value="Baru">Baru</option>
+                            <option value="Lama">Lama</option>
+                        </select>
+                        <select id="dashFilterTindak" onchange="syncFiltersAndRender('dash')" class="px-3 py-2 text-xs sm:text-sm bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500">
+                            <option value="">Semua Tindak Lanjut</option>
+                            <option value="Rujuk">Rujuk</option>
+                            <option value="Belum Dirujuk">Belum Dirujuk</option>
+                            <option value="Menetap">Menetap</option>
+                        </select>
+                    </div>
+
+                    <!-- Tabel Data -->
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left border-collapse">
+                            <thead>
+                                <tr class="bg-slate-50 text-slate-500 text-[11px] uppercase tracking-wider font-semibold border-b border-slate-200">
+                                    <th class="py-3.5 px-4 text-center w-12">No</th>
+                                    <th class="py-3.5 px-4">Nama Lengkap</th>
+                                    <th class="py-3.5 px-4 text-center">Usia</th>
+                                    <th class="py-3.5 px-4">NIK (16 Digit)</th>
+                                    <th class="py-3.5 px-4">Kondisi</th>
+                                    <th class="py-3.5 px-4">Status Klien</th>
+                                    <th class="py-3.5 px-4">Tindak Lanjut</th>
+                                    <th class="py-3.5 px-4 text-right no-print">Aksi</th>
+                                </tr>
+                            </thead>
+                            <tbody id="dashTableBody" class="divide-y divide-slate-100 text-sm">
+                                <!-- Diisi via JS -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ========================================== -->
+            <!-- TAB 2: KELOLA DATA KLIEN                   -->
+            <!-- ========================================== -->
+            <section id="tab-klien" class="hidden space-y-6 animate-fade-in">
+                <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
+                    <div class="p-5 sm:p-6 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                        <div>
+                            <h3 class="text-base font-bold text-slate-900">Manajemen Data Klien Lengkap</h3>
+                            <p class="text-xs text-slate-500">Tambah, ubah, cari, filter, dan hapus data klien Rumah Singgah</p>
+                        </div>
+                        <button onclick="openClientModal()" class="inline-flex items-center justify-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-semibold px-4 py-2.5 rounded-xl shadow-sm transition-colors">
+                            <i data-lucide="plus" class="w-4 h-4"></i>
+                            Tambah Klien Baru
+                        </button>
+                    </div>
+
+                    <!-- Filter Bar -->
+                    <div class="p-4 bg-slate-50/70 border-b border-slate-100 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                        <div class="relative">
+                            <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+                            <input type="text" id="klienSearch" oninput="syncFiltersAndRender('klien')" placeholder="Cari Nama atau NIK..." class="w-full pl-9 pr-3 py-2 text-xs sm:text-sm bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500">
+                        </div>
+                        <select id="klienFilterKondisi" onchange="syncFiltersAndRender('klien')" class="px-3 py-2 text-xs sm:text-sm bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500">
+                            <option value="">Semua Kondisi</option>
+                            <option value="ODGJ">ODGJ</option>
+                            <option value="Lansia Non Mandiri">Lansia Non Mandiri</option>
+                            <option value="Lansia Mandiri">Lansia Mandiri</option>
+                            <option value="Mandiri">Mandiri</option>
+                        </select>
+                        <select id="klienFilterStatus" onchange="syncFiltersAndRender('klien')" class="px-3 py-2 text-xs sm:text-sm bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500">
+                            <option value="">Semua Status</option>
+                            <option value="Baru">Baru</option>
+                            <option value="Lama">Lama</option>
+                        </select>
+                        <select id="klienFilterTindak" onchange="syncFiltersAndRender('klien')" class="px-3 py-2 text-xs sm:text-sm bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500">
+                            <option value="">Semua Tindak Lanjut</option>
+                            <option value="Rujuk">Rujuk</option>
+                            <option value="Belum Dirujuk">Belum Dirujuk</option>
+                            <option value="Menetap">Menetap</option>
+                        </select>
+                    </div>
+
+                    <!-- Tabel Data -->
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left border-collapse">
+                            <thead>
+                                <tr class="bg-slate-50 text-slate-500 text-[11px] uppercase tracking-wider font-semibold border-b border-slate-200">
+                                    <th class="py-3.5 px-4 text-center w-12">No</th>
+                                    <th class="py-3.5 px-4">Nama Lengkap</th>
+                                    <th class="py-3.5 px-4 text-center">Usia</th>
+                                    <th class="py-3.5 px-4">NIK (16 Digit)</th>
+                                    <th class="py-3.5 px-4">Kondisi</th>
+                                    <th class="py-3.5 px-4">Status Klien</th>
+                                    <th class="py-3.5 px-4">Tindak Lanjut</th>
+                                    <th class="py-3.5 px-4 text-right">Aksi</th>
+                                </tr>
+                            </thead>
+                            <tbody id="klienTableBody" class="divide-y divide-slate-100 text-sm">
+                                <!-- Diisi via JS -->
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <div class="p-4 border-t border-slate-100 bg-slate-50/50 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-500">
+                        <span id="tableSummaryInfo">Menampilkan 0 dari 0 data</span>
+                        <button onclick="resetDemoData()" class="text-slate-500 hover:text-indigo-600 font-medium underline underline-offset-2">Muat Ulang Data Contoh</button>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ========================================== -->
+            <!-- TAB 3: INTEGRASI GOOGLE SHEETS             -->
+            <!-- ========================================== -->
+            <section id="tab-integrasi" class="hidden space-y-6 animate-fade-in">
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                    
+                    <!-- Form Pengaturan URL Web App -->
+                    <div class="lg:col-span-2 bg-white rounded-2xl border border-slate-200/80 shadow-sm p-6 space-y-5">
+                        <div class="flex items-start gap-4">
+                            <div class="w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
+                                <i data-lucide="sheet" class="w-6 h-6"></i>
+                            </div>
+                            <div>
+                                <h3 class="text-lg font-bold text-slate-900">Koneksi Google Sheets (Apps Script)</h3>
+                                <p class="text-sm text-slate-500 mt-1">Hubungkan aplikasi web ini langsung ke spreadsheet <strong>Daftar Klien Rumah Singgah</strong> agar data tersinkronisasi dua arah secara real-time.</p>
+                            </div>
+                        </div>
+
+                        <div class="space-y-2 pt-2">
+                            <label for="sheetsUrlInput" class="block text-sm font-semibold text-slate-700">Google Apps Script Web App URL</label>
+                            <div class="flex flex-col sm:flex-row gap-2.5">
+                                <input type="url" id="sheetsUrlInput" placeholder="https://script.google.com/macros/s/AKfycb.../exec" class="flex-1 px-4 py-2.5 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500">
+                                <button onclick="saveSheetsUrl()" class="px-5 py-2.5 bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold rounded-xl transition-colors shrink-0">
+                                    Simpan URL
+                                </button>
+                            </div>
+                            <p class="text-xs text-slate-400">URL disimpan secara aman di browser Anda (`localStorage`).</p>
+                        </div>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
+                            <button onclick="syncFromGoogleSheets()" id="btnSyncGet" class="flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold shadow-sm transition-all">
+                                <i data-lucide="cloud-download" class="w-4 h-4"></i>
+                                <span>Tarik Data dari Sheet (Sync GET)</span>
+                            </button>
+                            <button onclick="syncToGoogleSheets()" id="btnSyncPost" class="flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold shadow-sm transition-all">
+                                <i data-lucide="cloud-upload" class="w-4 h-4"></i>
+                                <span>Kirim Data ke Sheet (Sync POST)</span>
+                            </button>
+                        </div>
+
+                        <!-- Status Box -->
+                        <div id="syncStatusBox" class="p-4 rounded-xl bg-slate-50 border border-slate-200 text-sm text-slate-600 flex items-center gap-3">
+                            <i data-lucide="info" class="w-5 h-5 text-slate-400 shrink-0"></i>
+                            <span>Masukkan URL Web App Google Apps Script di atas untuk mengaktifkan sinkronisasi.</span>
+                        </div>
+                    </div>
+
+                    <!-- Panduan Singkat Langkah Integrasi -->
+                    <div class="bg-slate-900 text-slate-200 rounded-2xl p-6 space-y-4">
+                        <h4 class="text-base font-bold text-white flex items-center gap-2">
+                            <i data-lucide="book-open" class="w-4 h-4 text-indigo-400"></i>
+                            Langkah Cepat Integrasi
+                        </h4>
+                        <ol class="space-y-3 text-xs text-slate-300 list-decimal list-inside leading-relaxed">
+                            <li>Buka Google Sheets <strong>Daftar Klien Rumah Singgah</strong>.</li>
+                            <li>Pilih menu <strong class="text-white">Extensions &gt; Apps Script</strong>.</li>
+                            <li>Tempel kode API (`doGet` & `doPost`) dari panduan di samping chat.</li>
+                            <li>Klik <strong class="text-white">Deploy &gt; New deployment</strong> &rarr; pilih tipe <strong class="text-white">Web app</strong>.</li>
+                            <li>Ubah <em>Who has access</em> menjadi <strong class="text-emerald-400">Anyone</strong>, lalu klik <strong>Deploy</strong>.</li>
+                            <li>Salin <strong>Web App URL</strong> dan tempel pada kolom di samping.</li>
+                        </ol>
+                    </div>
+
+                </div>
+            </section>
+
+        </div>
+    </main>
+
+    <!-- ========================================== -->
+    <!-- MODAL TAMBAH / EDIT KLIEN                  -->
+    <!-- ========================================== -->
+    <div id="clientModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm">
+        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden animate-fade-in">
+            <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/70">
+                <h3 id="modalTitle" class="text-base font-bold text-slate-900">Tambah Klien Baru</h3>
+                <button onclick="closeClientModal()" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-200/60 transition-colors">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            
+            <form id="clientForm" onsubmit="handleFormSubmit(event)" class="p-6 space-y-4">
+                <input type="hidden" id="clientId">
+                
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1.5">Nama Lengkap <span class="text-rose-500">*</span></label>
+                    <input type="text" id="inputNama" required placeholder="Contoh: Budi Santoso" class="w-full px-3.5 py-2.5 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500">
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1.5">Usia (Tahun) <span class="text-rose-500">*</span></label>
+                        <input type="number" id="inputUsia" required min="1" max="120" placeholder="45" class="w-full px-3.5 py-2.5 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500">
+                    </div>
+                    <div class="sm:col-span-2">
+                        <label class="block text-xs font-semibold text-slate-700 mb-1.5">NIK (16 Digit) <span class="text-rose-500">*</span></label>
+                        <input type="text" id="inputNik" required maxlength="16" pattern="[0-9]{16}" oninput="this.value = this.value.replace(/[^0-9]/g, '').slice(0, 16)" placeholder="3201010101800001" class="w-full px-3.5 py-2.5 text-sm font-mono border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500">
+                        <p class="text-[11px] text-slate-400 mt-1">Harus 16 digit angka (disimpan sebagai teks).</p>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1.5">Kondisi <span class="text-rose-500">*</span></label>
+                        <select id="inputKondisi" required class="w-full px-3.5 py-2.5 text-sm bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500">
+                            <option value="ODGJ">ODGJ</option>
+                            <option value="Lansia Non Mandiri">Lansia Non Mandiri</option>
+                            <option value="Lansia Mandiri">Lansia Mandiri</option>
+                            <option value="Mandiri">Mandiri</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1.5">Status Klien <span class="text-rose-500">*</span></label>
+                        <select id="inputStatus" required class="w-full px-3.5 py-2.5 text-sm bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500">
+                            <option value="Baru">Baru</option>
+                            <option value="Lama">Lama</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1.5">Tindak Lanjut Klien <span class="text-rose-500">*</span></label>
+                    <select id="inputTindak" required class="w-full px-3.5 py-2.5 text-sm bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500">
+                        <option value="Belum Dirujuk">Belum Dirujuk</option>
+                        <option value="Menetap">Menetap</option>
+                        <option value="Rujuk">Rujuk</option>
+                    </select>
+                </div>
+
+                <div class="pt-4 border-t border-slate-100 flex flex-wrap items-center justify-end gap-2.5">
+                    <button type="button" onclick="closeClientModal()" class="px-4 py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-100 rounded-xl transition-colors">Batal</button>
+                    <button type="submit" id="btnSaveLocal" onclick="saveMode = 'local'" class="px-4 py-2.5 text-sm font-semibold bg-slate-800 hover:bg-slate-900 text-white rounded-xl shadow-sm transition-colors inline-flex items-center gap-1.5">
+                        <i data-lucide="save" class="w-4 h-4"></i>
+                        Simpan Lokal
+                    </button>
+                    <button type="submit" id="btnSaveAndSync" onclick="saveMode = 'sync'" class="px-4 py-2.5 text-sm font-semibold bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl shadow-sm shadow-emerald-600/20 transition-colors inline-flex items-center gap-1.5">
+                        <i data-lucide="cloud-upload" class="w-4 h-4"></i>
+                        Simpan & Sync POST
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Container Notifikasi Toast -->
+    <div id="toastContainer" class="fixed bottom-5 right-5 z-[60] flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+    <!-- Modal Konfirmasi Hapus Klien -->
+    <div id="deleteModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm">
+        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden animate-fade-in">
+            <div class="p-6 text-center space-y-3">
+                <div class="w-12 h-12 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center mx-auto">
+                    <i data-lucide="alert-triangle" class="w-6 h-6"></i>
+                </div>
+                <h3 class="text-lg font-bold text-slate-900">Apakah anda yakin akan menghapus data ini?</h3>
+                <p id="deleteClientNameText" class="text-sm text-slate-500">Data klien yang dipilih akan dihapus.</p>
+            </div>
+            <div class="px-6 py-4 bg-slate-50 border-t border-slate-100 flex items-center justify-end gap-2.5">
+                <button type="button" onclick="closeDeleteModal()" class="px-4 py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-200/70 rounded-xl transition-colors">
+                    Batal
+                </button>
+                <button type="button" id="btnConfirmDelete" onclick="confirmDeleteClient()" class="px-4 py-2.5 text-sm font-semibold bg-rose-600 hover:bg-rose-700 text-white rounded-xl shadow-sm transition-colors inline-flex items-center gap-1.5">
+                    <i data-lucide="trash-2" class="w-4 h-4"></i>
+                    <span>Hapus & Sync ke Google Sheet</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- JAVASCRIPT LOGIKA APLIKASI                 -->
+    <!-- ========================================== -->
+    <script>
+        const STORAGE_KEY = 'rumah_singgah_clients_v1';
+        const SHEETS_URL_KEY = 'rumah_singgah_sheets_url';
+
+        // Contoh data awal realistis (8 klien)
+        const DEFAULT_CLIENTS = [
+            { id: '1', nama: 'Budi Santoso', usia: 42, nik: '3273011205840001', kondisi: 'ODGJ', status: 'Baru', tindak: 'Rujuk' },
+            { id: '2', nama: 'Siti Aminah', usia: 74, nik: '3273024508520002', kondisi: 'Lansia Non Mandiri', status: 'Lama', tindak: 'Menetap' },
+            { id: '3', nama: 'Ahmad Hidayat', usia: 68, nik: '3273031503580003', kondisi: 'Lansia Mandiri', status: 'Baru', tindak: 'Belum Dirujuk' },
+            { id: '4', nama: 'Rina Kusuma', usia: 35, nik: '3273045211910004', kondisi: 'Mandiri', status: 'Lama', tindak: 'Menetap' },
+            { id: '5', nama: 'Slamet Riyadi', usia: 79, nik: '3273050801470005', kondisi: 'Lansia Non Mandiri', status: 'Baru', tindak: 'Rujuk' },
+            { id: '6', nama: 'Dewi Lestari', usia: 29, nik: '3273066109970006', kondisi: 'ODGJ', status: 'Lama', tindak: 'Belum Dirujuk' },
+            { id: '7', nama: 'Hendra Wijaya', usia: 51, nik: '3273072207750007', kondisi: 'Mandiri', status: 'Baru', tindak: 'Belum Dirujuk' },
+            { id: '8', nama: 'Maimunah', usia: 66, nik: '3273084904600008', kondisi: 'Lansia Mandiri', status: 'Lama', tindak: 'Menetap' }
+        ];
+
+        let clients = [];
+        let saveMode = 'local';
+        let pendingDeleteId = null;
+        let kondisiChartInstance = null;
+        let tindakLanjutChartInstance = null;
+
+        // Inisialisasi saat halaman dimuat
+        document.addEventListener('DOMContentLoaded', () => {
+            lucide.createIcons();
+            loadClients();
+            loadSheetsUrl();
+            document.getElementById('printDate').textContent = new Date().toLocaleDateString('id-ID', {
+                weekday: 'long', year: 'numeric', month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit'
+            });
+            renderAll();
+
+            // Otomatis tarik data terbaru dari Google Sheets jika URL sudah tersimpan
+            if (localStorage.getItem(SHEETS_URL_KEY)) {
+                syncFromGoogleSheets();
+            }
+        });
+
+        // Muat data dari localStorage atau gunakan data contoh
+        function loadClients() {
+            const saved = localStorage.getItem(STORAGE_KEY);
+            if (saved) {
+                try {
+                    clients = JSON.parse(saved);
+                } catch (e) {
+                    clients = [...DEFAULT_CLIENTS];
+                }
+            } else {
+                clients = [...DEFAULT_CLIENTS];
+                saveClients();
+            }
+        }
+
+        function saveClients() {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(clients));
+        }
+
+        function resetDemoData() {
+            clients = [...DEFAULT_CLIENTS];
+            saveClients();
+            renderAll();
+            showToast('Data contoh berhasil dimuat ulang.', 'success');
+        }
+
+        // Navigasi Tab
+        function switchTab(tabName) {
+            const tabs = ['dashboard', 'klien', 'integrasi'];
+            tabs.forEach(t => {
+                document.getElementById(`tab-${t}`).classList.add('hidden');
+                const navBtn = document.getElementById(`nav-${t}`);
+                navBtn.className = 'w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all hover:bg-slate-800 hover:text-white';
+            });
+
+            document.getElementById(`tab-${tabName}`).classList.remove('hidden');
+            const activeNav = document.getElementById(`nav-${tabName}`);
+            activeNav.className = 'w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all bg-indigo-600 text-white shadow-md shadow-indigo-600/20';
+
+            const titles = {
+                dashboard: ['Dashboard & Laporan', 'Ringkasan data real-time klien Rumah Singgah'],
+                klien: ['Kelola Data Klien', 'Tambah, ubah, cari, dan filter seluruh data klien'],
+                integrasi: ['Integrasi Google Sheets', 'Pengaturan koneksi Web App Apps Script']
+            };
+            document.getElementById('pageTitle').textContent = titles[tabName][0];
+            document.getElementById('pageSubtitle').textContent = titles[tabName][1];
+
+            // Tutup sidebar mobile jika terbuka
+            const sidebar = document.getElementById('sidebar');
+            if (!sidebar.classList.contains('-translate-x-full') && window.innerWidth < 1024) {
+                toggleSidebar();
+            }
+
+            if (tabName === 'dashboard') {
+                setTimeout(renderCharts, 50);
+            }
+        }
+
+        function toggleSidebar() {
+            document.getElementById('sidebar').classList.toggle('-translate-x-full');
+            document.getElementById('sidebarOverlay').classList.toggle('hidden');
+        }
+
+        // Hitung KPI & Render Semua Komponen
+        function renderAll() {
+            updateKPIs();
+            renderTables();
+            renderCharts();
+            lucide.createIcons();
+        }
+
+        function updateKPIs() {
+            const total = clients.length;
+            const baru = clients.filter(c => c.status === 'Baru').length;
+            const lama = clients.filter(c => c.status === 'Lama').length;
+            const dirujuk = clients.filter(c => c.tindak === 'Rujuk').length;
+            // Rumus Eksisting Klien: (Klien Baru + Klien Lama) - Klien Dirujuk
+            const eksisting = (baru + lama) - dirujuk;
+
+            document.getElementById('kpiTotal').textContent = total;
+            document.getElementById('kpiBaru').textContent = baru;
+            document.getElementById('kpiLama').textContent = lama;
+            document.getElementById('kpiDirujuk').textContent = dirujuk;
+            document.getElementById('kpiEksisting').textContent = eksisting;
+            document.getElementById('sidebarTotalBadge').textContent = total;
+        }
+
+        // Sinkronisasi filter antara Dashboard dan Tab Kelola Klien
+        function syncFiltersAndRender(source) {
+            const search = document.getElementById(`${source}Search`).value;
+            const kondisi = document.getElementById(`${source}FilterKondisi`).value;
+            const status = document.getElementById(`${source}FilterStatus`).value;
+            const tindak = document.getElementById(`${source}FilterTindak`).value;
+
+            const target = source === 'dash' ? 'klien' : 'dash';
+            document.getElementById(`${target}Search`).value = search;
+            document.getElementById(`${target}FilterKondisi`).value = kondisi;
+            document.getElementById(`${target}FilterStatus`).value = status;
+            document.getElementById(`${target}FilterTindak`).value = tindak;
+
+            renderTables();
+        }
+
+        function getFilteredClients() {
+            const search = document.getElementById('dashSearch').value.toLowerCase().trim();
+            const kondisi = document.getElementById('dashFilterKondisi').value;
+            const status = document.getElementById('dashFilterStatus').value;
+            const tindak = document.getElementById('dashFilterTindak').value;
+
+            return clients.filter(c => {
+                const matchSearch = !search || c.nama.toLowerCase().includes(search) || String(c.nik).includes(search);
+                const matchKondisi = !kondisi || c.kondisi === kondisi;
+                const matchStatus = !status || c.status === status;
+                const matchTindak = !tindak || c.tindak === tindak;
+                return matchSearch && matchKondisi && matchStatus && matchTindak;
+            });
+        }
+
+        function getKondisiBadge(kondisi) {
+            const map = {
+                'ODGJ': 'bg-purple-50 text-purple-700 border-purple-200',
+                'Lansia Non Mandiri': 'bg-amber-50 text-amber-700 border-amber-200',
+                'Lansia Mandiri': 'bg-sky-50 text-sky-700 border-sky-200',
+                'Mandiri': 'bg-emerald-50 text-emerald-700 border-emerald-200'
+            };
+            const cls = map[kondisi] || 'bg-slate-100 text-slate-700 border-slate-200';
+            return `<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium border ${cls} whitespace-nowrap">${kondisi}</span>`;
+        }
+
+        function getStatusBadge(status) {
+            if (status === 'Baru') {
+                return `<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>Baru</span>`;
+            }
+            return `<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-slate-100 text-slate-600"><span class="w-1.5 h-1.5 rounded-full bg-slate-400"></span>Lama</span>`;
+        }
+
+        function getTindakBadge(tindak) {
+            const map = {
+                'Rujuk': 'bg-rose-50 text-rose-700 border-rose-200',
+                'Belum Dirujuk': 'bg-amber-50 text-amber-700 border-amber-200',
+                'Menetap': 'bg-indigo-50 text-indigo-700 border-indigo-200'
+            };
+            const cls = map[tindak] || 'bg-slate-100 text-slate-700';
+            return `<span class="inline-flex items-center px-2.5 py-0.5 rounded-lg text-xs font-semibold border ${cls} whitespace-nowrap">${tindak}</span>`;
+        }
+
+        function renderTables() {
+            const filtered = getFilteredClients();
+            const dashBody = document.getElementById('dashTableBody');
+            const klienBody = document.getElementById('klienTableBody');
+
+            document.getElementById('tableSummaryInfo').textContent = `Menampilkan ${filtered.length} dari ${clients.length} data klien`;
+
+            if (filtered.length === 0) {
+                const emptyHtml = `
+                    <tr>
+                        <td colspan="8" class="py-12 text-center text-slate-400">
+                            <i data-lucide="inbox" class="w-10 h-10 mx-auto mb-2 opacity-50"></i>
+                            <p class="text-sm font-medium">Tidak ada data klien yang sesuai filter.</p>
+                        </td>
+                    </tr>`;
+                dashBody.innerHTML = emptyHtml;
+                klienBody.innerHTML = emptyHtml;
+                lucide.createIcons();
+                return;
+            }
+
+            const rowsHtml = filtered.map((c, idx) => `
+                <tr class="hover:bg-slate-50/80 transition-colors">
+                    <td class="py-3.5 px-4 text-center text-xs font-medium text-slate-500">${idx + 1}</td>
+                    <td class="py-3.5 px-4 font-semibold text-slate-900 whitespace-nowrap">${escapeHtml(c.nama)}</td>
+                    <td class="py-3.5 px-4 text-center text-slate-600">${c.usia} th</td>
+                    <td class="py-3.5 px-4 font-mono text-xs text-slate-600 tracking-wide">${escapeHtml(c.nik)}</td>
+                    <td class="py-3.5 px-4">${getKondisiBadge(c.kondisi)}</td>
+                    <td class="py-3.5 px-4">${getStatusBadge(c.status)}</td>
+                    <td class="py-3.5 px-4">${getTindakBadge(c.tindak)}</td>
+                    <td class="py-3.5 px-4 text-right whitespace-nowrap no-print">
+                        <button onclick="editClient('${c.id}')" title="Edit" class="p-1.5 rounded-lg text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 transition-colors">
+                            <i data-lucide="pencil" class="w-4 h-4"></i>
+                        </button>
+                        <button onclick="deleteClient('${c.id}')" title="Hapus" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors ml-1">
+                            <i data-lucide="trash-2" class="w-4 h-4"></i>
+                        </button>
+                    </td>
+                </tr>
+            `).join('');
+
+            dashBody.innerHTML = rowsHtml;
+            klienBody.innerHTML = rowsHtml;
+            lucide.createIcons();
+        }
+
+        function escapeHtml(text) {
+            return String(text).replace(/[&<>"']/g, m => ({
+                '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+            })[m]);
+        }
+
+        // Render Chart.js
+        function renderCharts() {
+            const kondisiCounts = {
+                'ODGJ': clients.filter(c => c.kondisi === 'ODGJ').length,
+                'Lansia Non Mandiri': clients.filter(c => c.kondisi === 'Lansia Non Mandiri').length,
+                'Lansia Mandiri': clients.filter(c => c.kondisi === 'Lansia Mandiri').length,
+                'Mandiri': clients.filter(c => c.kondisi === 'Mandiri').length
+            };
+
+            const tindakCounts = {
+                'Rujuk': clients.filter(c => c.tindak === 'Rujuk').length,
+                'Belum Dirujuk': clients.filter(c => c.tindak === 'Belum Dirujuk').length,
+                'Menetap': clients.filter(c => c.tindak === 'Menetap').length
+            };
+
+            // 1. Grafik Donat Kondisi
+            const ctxKondisi = document.getElementById('kondisiChart').getContext('2d');
+            if (kondisiChartInstance) kondisiChartInstance.destroy();
+            kondisiChartInstance = new Chart(ctxKondisi, {
+                type: 'doughnut',
+                data: {
+                    labels: Object.keys(kondisiCounts),
+                    datasets: [{
+                        data: Object.values(kondisiCounts),
+                        backgroundColor: ['#9333ea', '#f59e0b', '#0ea5e9', '#10b981'],
+                        borderWidth: 2,
+                        borderColor: '#ffffff',
+                        hoverOffset: 6
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    cutout: '65%',
+                    plugins: {
+                        legend: {
+                            position: 'bottom',
+                            labels: { padding: 16, usePointStyle: true, font: { family: 'Inter', size: 12 } }
+                        }
+                    }
+                }
+            });
+
+            // 2. Grafik Batang Tindak Lanjut
+            const ctxTindak = document.getElementById('tindakLanjutChart').getContext('2d');
+            if (tindakLanjutChartInstance) tindakLanjutChartInstance.destroy();
+            tindakLanjutChartInstance = new Chart(ctxTindak, {
+                type: 'bar',
+                data: {
+                    labels: Object.keys(tindakCounts),
+                    datasets: [{
+                        label: 'Jumlah Klien',
+                        data: Object.values(tindakCounts),
+                        backgroundColor: ['#f43f5e', '#f59e0b', '#6366f1'],
+                        borderRadius: 10,
+                        maxBarThickness: 56
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            ticks: { stepSize: 1, font: { family: 'Inter', size: 11 } },
+                            grid: { color: '#f1f5f9' }
+                        },
+                        x: {
+                            ticks: { font: { family: 'Inter', size: 12, weight: '600' } },
+                            grid: { display: false }
+                        }
+                    }
+                }
+            });
+        }
+
+        // Modal Tambah / Edit
+        function openClientModal(isEdit = false) {
+            const modal = document.getElementById('clientModal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            document.getElementById('modalTitle').textContent = isEdit ? 'Edit Data Klien' : 'Tambah Klien Baru';
+            if (!isEdit) {
+                document.getElementById('clientForm').reset();
+                document.getElementById('clientId').value = '';
+            }
+            lucide.createIcons();
+        }
+
+        function closeClientModal() {
+            const modal = document.getElementById('clientModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        async function handleFormSubmit(e) {
+            e.preventDefault();
+            const id = document.getElementById('clientId').value;
+            const nama = document.getElementById('inputNama').value.trim();
+            const usia = parseInt(document.getElementById('inputUsia').value, 10);
+            const nik = document.getElementById('inputNik').value.trim();
+            const kondisi = document.getElementById('inputKondisi').value;
+            const status = document.getElementById('inputStatus').value;
+            const tindak = document.getElementById('inputTindak').value;
+
+            if (nik.length !== 16) {
+                showToast('NIK harus terdiri dari tepat 16 digit angka.', 'error');
+                return;
+            }
+
+            if (id) {
+                const index = clients.findIndex(c => c.id === id);
+                if (index !== -1) {
+                    clients[index] = { id, nama, usia, nik, kondisi, status, tindak };
+                }
+            } else {
+                const newClient = {
+                    id: Date.now().toString(),
+                    nama, usia, nik, kondisi, status, tindak
+                };
+                clients.unshift(newClient);
+            }
+
+            saveClients();
+            renderAll();
+
+            if (saveMode === 'sync') {
+                const btn = document.getElementById('btnSaveAndSync');
+                const originalHtml = btn.innerHTML;
+                btn.disabled = true;
+                btn.innerHTML = `<i data-lucide="loader-2" class="w-4 h-4 animate-spin"></i> Mengirim...`;
+                lucide.createIcons();
+
+                const url = localStorage.getItem(SHEETS_URL_KEY);
+                if (!url) {
+                    showToast(`"${nama}" disimpan lokal. Atur URL Google Sheets di menu Integrasi untuk Sync POST.`, 'info');
+                } else {
+                    const synced = await syncToGoogleSheets(true);
+                    if (synced) {
+                        showToast(`"${nama}" tersimpan & berhasil dikirim (Sync POST) ke Google Sheets!`, 'success');
+                    }
+                }
+
+                btn.disabled = false;
+                btn.innerHTML = originalHtml;
+                lucide.createIcons();
+            } else {
+                showToast(id ? `Data klien "${nama}" diperbarui di lokal.` : `Klien baru "${nama}" disimpan di lokal.`, 'success');
+            }
+
+            closeClientModal();
+        }
+
+        function editClient(id) {
+            const client = clients.find(c => c.id === id);
+            if (!client) return;
+            document.getElementById('clientId').value = client.id;
+            document.getElementById('inputNama').value = client.nama;
+            document.getElementById('inputUsia').value = client.usia;
+            document.getElementById('inputNik').value = client.nik;
+            document.getElementById('inputKondisi').value = client.kondisi;
+            document.getElementById('inputStatus').value = client.status;
+            document.getElementById('inputTindak').value = client.tindak;
+            openClientModal(true);
+        }
+
+        function deleteClient(id) {
+            const client = clients.find(c => c.id === id);
+            if (!client) return;
+            pendingDeleteId = id;
+            document.getElementById('deleteClientNameText').innerHTML = `Klien: <strong class="text-slate-800">${escapeHtml(client.nama)}</strong> (NIK: ${escapeHtml(client.nik)})<br><span class="text-xs text-slate-400">Hapus dan otomatis terkirim ke Google Sheet</span>`;
+            const modal = document.getElementById('deleteModal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            lucide.createIcons();
+        }
+
+        function closeDeleteModal() {
+            pendingDeleteId = null;
+            const modal = document.getElementById('deleteModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        async function confirmDeleteClient() {
+            if (!pendingDeleteId) return;
+            const client = clients.find(c => c.id === pendingDeleteId);
+            if (!client) {
+                closeDeleteModal();
+                return;
+            }
+
+            const btn = document.getElementById('btnConfirmDelete');
+            const originalHtml = btn.innerHTML;
+            btn.disabled = true;
+            btn.innerHTML = `<i data-lucide="loader-2" class="w-4 h-4 animate-spin"></i><span>Menghapus & Sync...</span>`;
+            lucide.createIcons();
+
+            clients = clients.filter(c => c.id !== pendingDeleteId);
+            saveClients();
+            renderAll();
+
+            const url = localStorage.getItem(SHEETS_URL_KEY);
+            if (url) {
+                const synced = await syncToGoogleSheets(true);
+                if (synced) {
+                    showToast(`Data "${client.nama}" berhasil dihapus & otomatis terkirim ke Google Sheets!`, 'success');
+                }
+            } else {
+                showToast(`Data "${client.nama}" telah dihapus di lokal. Atur URL Google Sheets untuk sinkronisasi.`, 'info');
+            }
+
+            btn.disabled = false;
+            btn.innerHTML = originalHtml;
+            closeDeleteModal();
+            lucide.createIcons();
+        }
+
+        // Export Excel (.xlsx) menggunakan SheetJS
+        function exportExcel() {
+            const wb = XLSX.utils.book_new();
+
+            // Hitung ringkasan
+            const total = clients.length;
+            const baru = clients.filter(c => c.status === 'Baru').length;
+            const lama = clients.filter(c => c.status === 'Lama').length;
+            const dirujuk = clients.filter(c => c.tindak === 'Rujuk').length;
+            const eksisting = (baru + lama) - dirujuk;
+
+            // Sheet 1: Ringkasan Dashboard
+            const summaryData = [
+                ['LAPORAN DASHBOARD RUMAH SINGGAH'],
+                ['Tanggal Export', new Date().toLocaleString('id-ID')],
+                [],
+                ['Indikator', 'Jumlah'],
+                ['Jumlah Total Klien', total],
+                ['Jumlah Klien Baru', baru],
+                ['Jumlah Klien Lama', lama],
+                ['Jumlah Klien Dirujuk', dirujuk],
+                ['Jumlah Eksisting Klien ((Baru + Lama) - Dirujuk)', eksisting]
+            ];
+            const wsSummary = XLSX.utils.aoa_to_sheet(summaryData);
+            wsSummary['!cols'] = [{ wch: 45 }, { wch: 20 }];
+            XLSX.utils.book_append_sheet(wb, wsSummary, 'Ringkasan Dashboard');
+
+            // Sheet 2: Data Klien
+            const clientRows = clients.map((c, idx) => ({
+                'No': idx + 1,
+                'Nama Lengkap': c.nama,
+                'Usia': c.usia,
+                'NIK': `'${c.nik}`, // format teks agar 16 digit tidak rusak di Excel
+                'Kondisi': c.kondisi,
+                'Status Klien': c.status,
+                'Tindak Lanjut Klien': c.tindak
+            }));
+            const wsClients = XLSX.utils.json_to_sheet(clientRows);
+            wsClients['!cols'] = [{ wch: 6 }, { wch: 25 }, { wch: 8 }, { wch: 20 }, { wch: 20 }, { wch: 15 }, { wch: 18 }];
+            XLSX.utils.book_append_sheet(wb, wsClients, 'Daftar Nama Klien');
+
+            XLSX.writeFile(wb, `Daftar_Klien_Rumah_Singgah_${new Date().toISOString().slice(0, 10)}.xlsx`);
+            showToast('File Excel (.xlsx) berhasil diunduh.', 'success');
+        }
+
+        // Export PDF menggunakan jsPDF + AutoTable
+        function exportPDF() {
+            const { jsPDF } = window.jspdf;
+            const doc = new jsPDF({ orientation: 'landscape' });
+
+            const total = clients.length;
+            const baru = clients.filter(c => c.status === 'Baru').length;
+            const lama = clients.filter(c => c.status === 'Lama').length;
+            const dirujuk = clients.filter(c => c.tindak === 'Rujuk').length;
+            const eksisting = (baru + lama) - dirujuk;
+
+            doc.setFontSize(16);
+            doc.text('LAPORAN DAFTAR KLIEN RUMAH SINGGAH', 14, 18);
+            doc.setFontSize(10);
+            doc.setTextColor(100);
+            doc.text(`Tanggal Cetak: ${new Date().toLocaleString('id-ID')}`, 14, 25);
+            doc.text(`Total Klien: ${total}  |  Baru: ${baru}  |  Lama: ${lama}  |  Dirujuk: ${dirujuk}  |  Eksisting: ${eksisting}`, 14, 32);
+
+            const tableRows = clients.map((c, idx) => [
+                idx + 1, c.nama, `${c.usia} th`, c.nik, c.kondisi, c.status, c.tindak
+            ]);
+
+            doc.autoTable({
+                startY: 38,
+                head: [['No', 'Nama Lengkap', 'Usia', 'NIK (16 Digit)', 'Kondisi', 'Status Klien', 'Tindak Lanjut']],
+                body: tableRows,
+                styles: { fontSize: 9, cellPadding: 3 },
+                headStyles: { fillColor: [79, 70, 229] }
+            });
+
+            doc.save(`Daftar_Klien_Rumah_Singgah_${new Date().toISOString().slice(0, 10)}.pdf`);
+            showToast('File PDF berhasil diunduh.', 'success');
+        }
+
+        // Integrasi Google Sheets
+        function loadSheetsUrl() {
+            const url = localStorage.getItem(SHEETS_URL_KEY) || '';
+            document.getElementById('sheetsUrlInput').value = url;
+            updateConnectionIndicator(!!url);
+        }
+
+        function saveSheetsUrl() {
+            const url = document.getElementById('sheetsUrlInput').value.trim();
+            if (url && !url.startsWith('https://script.google.com/')) {
+                showToast('Pastikan URL berasal dari Google Apps Script (https://script.google.com/...)', 'error');
+                return;
+            }
+            localStorage.setItem(SHEETS_URL_KEY, url);
+            updateConnectionIndicator(!!url);
+            showToast(url ? 'URL Google Sheets berhasil disimpan!' : 'URL dikosongkan. Beralih ke Mode Lokal.', 'success');
+        }
+
+        function updateConnectionIndicator(isConnected) {
+            const dot = document.getElementById('sidebarSyncDot');
+            const badge = document.getElementById('statusBadgeText');
+            const desc = document.getElementById('statusDescText');
+            const statusBox = document.getElementById('syncStatusBox');
+
+            if (isConnected) {
+                dot.className = 'ml-auto w-2.5 h-2.5 rounded-full bg-emerald-400';
+                dot.title = 'Terhubung ke Google Sheets';
+                badge.textContent = 'Terhubung';
+                badge.className = 'text-[11px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30';
+                desc.textContent = 'Siap sinkronisasi GET & POST dengan Google Sheets.';
+                statusBox.innerHTML = `<i data-lucide="check-circle-2" class="w-5 h-5 text-emerald-500 shrink-0"></i><span class="text-emerald-700 font-medium">URL Google Apps Script tersimpan. Anda dapat melakukan Sync GET atau POST.</span>`;
+            } else {
+                dot.className = 'ml-auto w-2.5 h-2.5 rounded-full bg-amber-400';
+                dot.title = 'Mode Lokal';
+                badge.textContent = 'Mode Lokal';
+                badge.className = 'text-[11px] font-semibold px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30';
+                desc.textContent = 'Data disimpan di browser. Hubungkan Google Sheets untuk sinkronisasi online.';
+                statusBox.innerHTML = `<i data-lucide="info" class="w-5 h-5 text-slate-400 shrink-0"></i><span>Masukkan URL Web App Google Apps Script di atas untuk mengaktifkan sinkronisasi.</span>`;
+            }
+            lucide.createIcons();
+        }
+
+        async function syncFromGoogleSheets() {
+            const url = localStorage.getItem(SHEETS_URL_KEY);
+            if (!url) {
+                showToast('Masukkan dan simpan URL Web App Google Sheets terlebih dahulu.', 'error');
+                return;
+            }
+            const btn = document.getElementById('btnSyncGet');
+            if (btn) {
+                btn.disabled = true;
+                btn.innerHTML = `<i data-lucide="loader-2" class="w-4 h-4 animate-spin"></i><span>Menarik data...</span>`;
+                lucide.createIcons();
+            }
+
+            try {
+                const res = await fetch(url);
+                if (!res.ok) throw new Error('Network response was not ok');
+                const data = await res.json();
+                if (Array.isArray(data)) {
+                    clients = data.map((c, idx) => ({
+                        id: String(c.id || Date.now() + idx),
+                        nama: String(c.nama || ''),
+                        usia: parseInt(c.usia, 10) || 0,
+                        nik: String(c.nik || ''),
+                        kondisi: String(c.kondisi || 'Mandiri'),
+                        status: String(c.status || 'Baru'),
+                        tindak: String(c.tindak || 'Belum Dirujuk')
+                    }));
+                    saveClients();
+                    renderAll();
+                    showToast(`Berhasil menarik ${clients.length} data klien dari Google Sheets!`, 'success');
+                } else {
+                    showToast('Format data dari Google Sheets tidak valid.', 'error');
+                }
+            } catch (err) {
+                showToast('Gagal menarik data dari Google Sheets. Pastikan akses Web App = Anyone.', 'error');
+            } finally {
+                if (btn) {
+                    btn.disabled = false;
+                    btn.innerHTML = `<i data-lucide="cloud-download" class="w-4 h-4"></i><span>Tarik Data dari Sheet (Sync GET)</span>`;
+                    lucide.createIcons();
+                }
+            }
+        }
+
+        async function syncToGoogleSheets(silent = false) {
+            const url = localStorage.getItem(SHEETS_URL_KEY);
+            if (!url) {
+                if (!silent) showToast('Masukkan dan simpan URL Web App Google Sheets terlebih dahulu.', 'error');
+                return false;
+            }
+            const btn = document.getElementById('btnSyncPost');
+            if (btn) {
+                btn.disabled = true;
+                btn.innerHTML = `<i data-lucide="loader-2" class="w-4 h-4 animate-spin"></i><span>Mengirim data...</span>`;
+                lucide.createIcons();
+            }
+
+            try {
+                await fetch(url, {
+                    method: 'POST',
+                    mode: 'no-cors',
+                    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                    body: JSON.stringify({ clients })
+                });
+                if (!silent) showToast('Perintah kirim data (POST) telah dikirim ke Google Sheets!', 'success');
+                return true;
+            } catch (err) {
+                showToast('Gagal mengirim data ke Google Sheets.', 'error');
+                return false;
+            } finally {
+                if (btn) {
+                    btn.disabled = false;
+                    btn.innerHTML = `<i data-lucide="cloud-upload" class="w-4 h-4"></i><span>Kirim Data ke Sheet (Sync POST)</span>`;
+                    lucide.createIcons();
+                }
+            }
+        }
+
+        // Notifikasi Toast
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toastContainer');
+            const toast = document.createElement('div');
+            const colors = {
+                success: 'bg-slate-900 text-white border-emerald-500',
+                error: 'bg-rose-600 text-white border-rose-700',
+                info: 'bg-slate-800 text-white border-indigo-400'
+            };
+            toast.className = `pointer-events-auto flex items-center gap-3 px-4 py-3 rounded-xl shadow-lg border-l-4 text-xs sm:text-sm font-medium animate-fade-in ${colors[type]}`;
+            toast.textContent = message;
+            container.appendChild(toast);
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                toast.style.transition = 'opacity 0.3s ease';
+                setTimeout(() => toast.remove(), 300);
+            }, 3500);
+        }
+    </script>
+</body>
+</html>
